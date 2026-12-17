@@ -132,8 +132,8 @@ public final class MainHook implements IXposedHookLoadPackage {
             BroadcastReceiver r = new BroadcastReceiver() {
                 @Override public void onReceive(Context c, Intent i) {
                     if (i == null || !Config.ACTION_QUERY.equals(i.getAction())) return;
-                    String from = getSentFromPackage();
-                    if (from != null && !Config.PKG.equals(from)) return;
+                    String from = i.getStringExtra(Config.EXTRA_FROM);
+                    if (!Config.PKG.equals(from)) return;
                     Intent out = new Intent(Config.ACTION_STATE);
                     out.setPackage(Config.PKG);
                     out.putExtra(Config.EXTRA_ACTIVE, sActive);
