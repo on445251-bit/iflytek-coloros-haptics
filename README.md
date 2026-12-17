@@ -6,7 +6,8 @@
 
 - 在 `system_server` 的 `VibratorManagerService.startVibrationLocked(SingleVibrationSession)` 处检查调用包与 `VibrationAttributes`。
 - 只接管包名 `com.iflytek.inputmethod` / `com.iflytek.inputmethod.*`、usage 为触摸(18)或输入法(82)、总时长 ≤102ms 的简单短震。
-- 原短震按 ColorOS 原生时长映射替换为 `OplusPrebakedSegment` 波形 110/111/112，强度 1600，默认 usage 为 TOUCH。
+- 原短震按 ColorOS 原生时长映射替换为 `OplusPrebakedSegment` 波形 110/111/112（RTP），强度 1600，默认 usage 为 TOUCH。
+- 同时 Hook `performHapticFeedbackWithEffect`，讯飞通过 View/InputMethodService 触发的键盘 HapticFeedback 也会替换为 ColorOS 键盘波形 111。
 - 另 Hook `VibrationEffectConvertor.isInputMethodPackage(String)`，让讯飞被 ColorOS 视觉触感转换器视作输入法。
 - 其它长振动、通知、其它 App 不处理；不修改讯飞 APK。
 
