@@ -8,7 +8,6 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.graphics.Insets;
 import android.os.Bundle;
-import android.os.Binder;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowInsets;
@@ -64,6 +63,7 @@ public final class MainActivity extends Activity {
     private void query() {
         Intent i = new Intent(Config.ACTION_QUERY);
         i.setPackage("android");
+        i.putExtra(Config.EXTRA_FROM, getPackageName());
         sendBroadcast(i, null, BroadcastOptions.makeBasic().setShareIdentityEnabled(true).toBundle());
         status.setText("已发送查询，等待系统服务回应…");
         getWindow().getDecorView().postDelayed(() -> {
