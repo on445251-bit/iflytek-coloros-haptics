@@ -166,16 +166,17 @@ public final class MainHook implements IXposedHookLoadPackage {
         try {
             // Already produced by ColorOS converter: keep the OEM result.
             if (containsOplusPrebaked(cv)) return -1;
-            Object ve = XposedHelpers.getObjectField(cv, "mEffect");
-            if (!(ve instanceof VibrationEffect.Composed)) return -1;
-            List<?> segs = ((VibrationEffect.Composed) ve).getSegments();
-            if (segs == null || segs.isEmpty() || segs.size() > 8) return -1;
+            Object ve = XposedHelpers.callMethod(cv, "getEffect");
+            Object rawSegs = XposedHelpers.callMethod(ve, "getSegments");
+            if (!(rawSegs instanceof List)) return -1;
+            List<?> segs = (List<?>) rawSegs;
+            if (segs.isEmpty() || segs.size() > 8) return -1;
             long total = 0;
             for (Object seg : segs) {
-                if (!(seg instanceof android.os.vibrator.StepSegment)) return -1;
-                android.os.vibrator.StepSegment step = (android.os.vibrator.StepSegment) seg;
-                long d = step.getDuration();
-                if (d <= 0 || step.getAmplitude() <= 0f) return -1;
+                if (seg == null || !seg.getClass().getName().endsWith("StepSegment")) return -1;
+                long d = ((Long) XposedHelpers.callMethod(seg, "getDuration"));
+                float amp = ((Float) XposedHelpers.callMethod(seg, "getAmplitude"));
+                if (d <= 0 || amp <= 0f) return -1;
                 total += d;
                 if (total > 102) return -1;
             }
@@ -189,9 +190,10 @@ public final class MainHook implements IXposedHookLoadPackage {
 
     private static boolean containsOplusPrebaked(CombinedVibration cv) {
         try {
-            Object ve = XposedHelpers.getObjectField(cv, "mEffect");
-            if (!(ve instanceof VibrationEffect.Composed)) return false;
-            for (Object seg : ((VibrationEffect.Composed) ve).getSegments()) {
+            Object ve = XposedHelpers.callMethod(cv, "getEffect");
+            Object raw = XposedHelpers.callMethod(ve, "getSegments");
+            if (!(raw instanceof List)) return false;
+            for (Object seg : (List<?>) raw) {
                 if (seg != null && seg.getClass().getName().endsWith("OplusPrebakedSegment")) return true;
             }
         } catch (Throwable ignored) {}
