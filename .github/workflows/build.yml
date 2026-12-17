@@ -1,0 +1,39 @@
+name: Build Xposed APK
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install Android SDK packages
+        run: |
+          SDKM="$(command -v sdkmanager || true)"
+          if [ -z "$SDKM" ]; then SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"; fi
+          yes | "$SDKM" --licenses >/dev/null || true
+          "$SDKM" "platforms;android-35" "build-tools;35.0.0" >/dev/null
+      - name: Download Xposed API 82
+        run: |
+          mkdir -p libs build/gen build/obj build/dex
+          curl -fL -o libs/XposedBridgeApi-82.jar https://maven.aliyun.com/repository/public/de/robv/android/xposed/api/82/api-82.jar
+      - name: Compile and package
+        run: bash build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: IflytekColorOSHaptics
+          path: iflytek-coloros-haptics.apk
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.1-${{ github.run_number }}
+          name: 讯飞 ColorOS 触感 v1.0.1
+          files: iflytek-coloros-haptics.apk
+          generate_release_notes: true
