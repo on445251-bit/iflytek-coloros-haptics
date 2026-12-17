@@ -9,6 +9,7 @@ import android.os.Binder;
 import android.os.CombinedVibration;
 import android.os.VibrationAttributes;
 import android.os.VibrationEffect;
+import android.os.IBinder;
 
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
@@ -94,7 +95,7 @@ public final class MainHook implements IXposedHookLoadPackage {
                         CombinedVibration old = (CombinedVibration) XposedHelpers.getObjectField(hal, "mEffectToPlay");
                         int wf = pickWaveform(old);
                         if (wf < 0) return; // complex effect, long effect, or already converted by ColorOS
-                        CombinedVibration replacement = buildOplus(wf, 20L, 1600, false);
+                        CombinedVibration replacement = CombinedVibration.createParallel(buildOplusEffect(wf, 32L, 1600, true));
                         if (replacement == null) return;
                         XposedHelpers.setObjectField(hal, "mEffectToPlay", replacement);
                         sReport = "已接管 " + opPkg + " · 波形 " + wf + " · usage " + usage;
@@ -103,6 +104,35 @@ public final class MainHook implements IXposedHookLoadPackage {
                     }
                 }
             });
+            try {
+                XposedHelpers.findAndHookMethod(vms, "performHapticFeedbackWithEffect",
+                        int.class, int.class, String.class, int.class, String.class,
+                        IBinder.class, VibrationEffect.class, VibrationAttributes.class,
+                        new XC_MethodHook() {
+                    @Override protected void beforeHookedMethod(MethodHookParam p) {
+                        try {
+                            if (p.args == null) return;
+                            boolean fromIflytek = false;
+                            int effectIdx = -1;
+                            for (int i = 0; i < p.args.length; i++) {
+                                Object a = p.args[i];
+                                if (a instanceof String && Config.isIflytek((String) a)) fromIflytek = true;
+                                if (a instanceof VibrationEffect) effectIdx = i;
+                            }
+                            if (!fromIflytek || effectIdx < 0) return;
+                            VibrationEffect kb = buildOplusEffect(111, 32L, 1600, true);
+                            if (kb != null) {
+                                p.args[effectIdx] = kb;
+                                sReport = "已接管讯飞 HapticFeedback → ColorOS 键盘波形 111";
+                            }
+                        } catch (Throwable t) { XposedBridge.log(TAG + "hapticFeedback hook err: " + t); }
+                    }
+                });
+                XposedBridge.log(TAG + "performHapticFeedbackWithEffect hooked");
+            } catch (Throwable t) {
+                XposedBridge.log(TAG + "performHapticFeedback hook unavailable: " + t);
+            }
+
             sActive = true;
             sReport = "Hook 已启用：讯飞按键短震 → ColorOS 预烘焙触感";
             XposedBridge.log(TAG + "startVibrationLocked hooked");
@@ -200,7 +230,7 @@ public final class MainHook implements IXposedHookLoadPackage {
         return false;
     }
 
-    private static CombinedVibration buildOplus(int waveform, long duration, int strength, boolean rtp) {
+    private static VibrationEffect buildOplusEffect(int waveform, long duration, int strength, boolean rtp) {
         try {
             ClassLoader cl = sLoader;
             Class<?> segCls = Class.forName("android.os.vibrator.OplusPrebakedSegment", false, cl);
@@ -212,10 +242,9 @@ public final class MainHook implements IXposedHookLoadPackage {
             Class<?> composedCls = Class.forName("android.os.VibrationEffect$Composed", false, cl);
             Constructor<?> cc = composedCls.getDeclaredConstructor(List.class, int.class);
             cc.setAccessible(true);
-            VibrationEffect effect = (VibrationEffect) cc.newInstance(Collections.singletonList(seg), -1);
-            return CombinedVibration.createParallel(effect);
+            return (VibrationEffect) cc.newInstance(Collections.singletonList(seg), -1);
         } catch (Throwable t) {
-            XposedBridge.log(TAG + "buildOplus failed: " + t);
+            XposedBridge.log(TAG + "buildOplusEffect failed: " + t);
             return null;
         }
     }
